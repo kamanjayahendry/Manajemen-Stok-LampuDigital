@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Manajemen Stok Lampu Gedung (Teknisi)</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f9; }
+        h1 { color: #333; }
+        .controls { margin-bottom: 20px; }
+        .controls button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+            margin-right: 10px;
+        }
+        .controls .pdf-btn {
+            background-color: #dc3545; /* Merah untuk tombol PDF */
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            background-color: white;
+            font-size: 0.9em; /* Sedikit lebih kecil agar lebih banyak kolom muat */
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background-color: #e9ecef;
+            color: #495057;
+            font-weight: bold;
+        }
+        input[type="text"], input[type="date"] {
+            width: 100%;
+            padding: 5px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+        }
+        .delete-btn {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 0.8em;
+        }
+
+        /* === PRINT (PDF) STYLES === */
+        @media print {
+            /* Menghilangkan semua tombol dan kontrol saat dicetak */
+            .controls, .delete-btn, th:last-child, td:last-child {
+                display: none !important;
+            }
+
+            /* Mengatur halaman dan margin */
+            @page {
+                size: A4 landscape; /* Menggunakan A4 landscape agar 10 kolom muat */
+                margin-top: 20mm;
+                margin-bottom: 20mm;
+                margin-left: 10mm;
+                margin-right: 10mm;
+            }
+
+            body {
+                padding: 0;
+                margin: 0;
+            }
+
+            /* Mengubah input menjadi teks statis saat dicetak */
+            input[type="text"], input[type="date"] {
+                border: none;
+                padding: 0;
+                margin: 0;
+                display: block; /* Memastikan isinya terlihat */
+                line-height: 1.2;
+                box-shadow: none;
+                background-color: transparent;
+                width: 100%;
+            }
+            
+            table, th, td {
+                border-color: #888 !important; /* Border lebih jelas saat cetak */
+            }
+        }
+    </style>
+</head>
+<body onload="loadData()">
+
+    <h1>Manajemen Stok & Pemakaian Lampu Gedung</h1>
+
+    <div class="controls">
+        <button onclick="addRow()">+ Tambah Baris Lampu</button>
+        <button onclick="window.print()" class="pdf-btn">📄 Cetak PDF</button> <button onclick="clearData()" style="background-color: #6c757d;">Hapus Semua Data</button>
+    </div>
+
+    <table id="lampu-table">
+        <thead>
+            <tr>
+                <th>No.</th>
+                <th>Kode Barang</th>
+                <th>Tgl. Mulai Pemakaian</th>
+                <th>Lokasi Pemasangan</th>
+                <th>Daya/Jenis Lampu</th>
+                <th>Perkiraan Kadaluarsa (MTBF)</th>
+                <th>Tgl. Lampu Padam/Ganti</th>
+                <th>Alasan Padam</th>
+                <th>Kode Lampu Ganti</th>
+                <th>Keterangan Tambahan</th>
+                <th>Aksi</th>
+            </tr>
+        </thead>
+        <tbody>
+            </tbody>
+    </table>
+
+    <script>
+        const STORAGE_KEY = 'manajemenLampuData';
+        const tableBody = document.querySelector('#lampu-table tbody');
+
+        // Fungsi untuk menyimpan data ke Local Storage
+        function saveData() {
+            const rows = [];
+            tableBody.querySelectorAll('tr').forEach(row => {
+                // Ambil data dari input di setiap sel (kecuali sel No. dan Aksi)
+                const cells = row.querySelectorAll('td:not(:first-child):not(:last-child) input');
+                const rowData = Array.from(cells).map(input => input.value);
+                rows.push(rowData);
+            });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
+        }
+
+        // Fungsi untuk memuat data dari Local Storage
+        function loadData() {
+            const savedData = localStorage.getItem(STORAGE_KEY);
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                if (data.length > 0) {
+                    data.forEach(rowData => {
+                        addRow(rowData);
+                    });
+                } else {
+                    // Jika data kosong di storage, tampilkan 3 baris kosong
+                    addInitialRows();
+                }
+            } else {
+                // Tambahkan 3 baris kosong sebagai contoh saat pertama kali dimuat
+                addInitialRows();
+            }
+        }
+        
+        function addInitialRows() {
+            addRow(['LED-001A-LT1', new Date().toISOString().substring(0, 10), 'Lantai 1, Ruang Server', 'LED 18W, Tube T8', '2029-01-15', '', '', '', '']);
+            addRow(['LED-002B-LT5', new Date().toISOString().substring(0, 10), 'Lantai 5, Koridor Barat', 'LED 12W, Downlight', '2029-01-15', '2026-04-20', 'Mati total', 'LED-005C-LT5', '']);
+            addRow(['TL-003C-LT2', new Date().toISOString().substring(0, 10), 'Lantai 2, Ruang Rapat A', 'TL Neon 36W', '2027-01-15', '', '', '', 'Sisa stok lama']);
+        }
+
+        // Fungsi untuk membuat elemen Input
+        function createInput(type = 'text', value = '') {
+            const input = document.createElement('input');
+            input.type = type;
+            input.value = value;
+            input.oninput = saveData; // Simpan setiap kali ada perubahan
+            
+            // Set ukuran input sesuai kolom untuk cetak yang lebih baik
+            if (type === 'date') {
+                 input.style.minWidth = '100px';
+            } else if (value.length > 30) {
+                 input.style.minWidth = '200px';
+            }
+            
+            return input;
+        }
+
+        // Fungsi untuk menambahkan baris baru ke tabel
+        function addRow(initialData = new Array(9).fill('')) {
+            const newRow = tableBody.insertRow();
+            const rowCount = tableBody.rows.length;
+
+            // Kolom No.
+            let cell = newRow.insertCell();
+            cell.textContent = rowCount;
+
+            // Data untuk 9 kolom input
+            const inputTypes = ['text', 'date', 'text', 'text', 'date', 'date', 'text', 'text', 'text'];
+            
+            inputTypes.forEach((type, index) => {
+                cell = newRow.insertCell();
+                cell.appendChild(createInput(type, initialData[index]));
+            });
+
+            // Kolom Aksi (Hapus)
+            cell = newRow.insertCell();
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'delete-btn';
+            deleteBtn.textContent = 'Hapus';
+            deleteBtn.onclick = function() {
+                deleteRow(newRow);
+            };
+            cell.appendChild(deleteBtn);
+
+            saveData(); 
+        }
+        
+        // Fungsi untuk menghapus baris
+        function deleteRow(row) {
+            if (confirm("Yakin ingin menghapus baris ini?")) {
+                row.remove();
+                updateRowNumbers();
+                saveData(); 
+            }
+        }
+
+        // Fungsi untuk memperbarui nomor urut setelah penghapusan
+        function updateRowNumbers() {
+            tableBody.querySelectorAll('tr').forEach((row, index) => {
+                row.cells[0].textContent = index + 1;
+            });
+        }
+        
+        // Fungsi untuk menghapus semua data
+        function clearData() {
+            if (confirm("Apakah Anda yakin ingin menghapus SEMUA data dan mengosongkan tabel?")) {
+                localStorage.removeItem(STORAGE_KEY);
+                tableBody.innerHTML = ''; // Kosongkan tabel di tampilan
+                addInitialRows(); // Tambahkan baris contoh lagi
+            }
+        }
+
+    </script>
+
+</body>
+</html>
